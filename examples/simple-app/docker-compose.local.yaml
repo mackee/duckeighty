@@ -6,12 +6,12 @@ services:
       default: {}
       shared_ingress: {}
     labels:
-      traefik.enable: "true"
-      traefik.docker.network: shared_ingress
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule: "Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints: "websecure"
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls: "true"
-      traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port: "8080"
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints=websecure"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls=true"
+      - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port=8080"
 
 networks:
   shared_ingress:
