@@ -1,0 +1,10 @@
+services:
+  web:
+    image: nginx:alpine
+    expose:
+      - "8080"
+    environment:
+      DUCKEIGHTY_PROJECT_NAME: ${DUCKEIGHTY_PROJECT_NAME:?}
+      DUCKEIGHTY_SERVICE_NAME: web
+    volumes:
+      - ./default.conf.template:/etc/nginx/templates/default.conf.template:ro

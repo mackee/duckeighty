@@ -1,0 +1,3 @@
+infra/certs/*
+!infra/certs/.gitkeep
+.env

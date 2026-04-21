@@ -1,0 +1,7 @@
+server {
+  listen 8080;
+  location / {
+    default_type text/html;
+    return 200 '<h1>duckeighty sample</h1><p>project=${DUCKEIGHTY_PROJECT_NAME}</p><p>service=${DUCKEIGHTY_SERVICE_NAME}</p>';
+  }
+}
