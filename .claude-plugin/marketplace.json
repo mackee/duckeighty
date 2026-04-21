@@ -1,0 +1,16 @@
+{
+  "name": "duckeighty",
+  "owner": {
+    "name": "mackee"
+  },
+  "metadata": {
+    "description": "duckeighty local HTTPS ingress — Compose integration skill."
+  },
+  "plugins": [
+    {
+      "name": "duckeighty",
+      "source": "./",
+      "description": "Generate docker-compose.local.yaml overrides for duckeighty."
+    }
+  ]
+}

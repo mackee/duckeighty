@@ -1,0 +1,10 @@
+{
+  "name": "duckeighty",
+  "description": "Integrate a Docker Compose app with duckeighty's local HTTPS ingress (<project>-<service>.duckeighty.test).",
+  "version": "0.1.0",
+  "author": {
+    "name": "mackee"
+  },
+  "homepage": "https://github.com/mackee/duckeighty",
+  "repository": "https://github.com/mackee/duckeighty"
+}

@@ -1,0 +1,42 @@
+# Two services exposed: web (http/8080) and admin (http/9000).
+# Generated URLs:
+#   https://${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test
+#   https://${DUCKEIGHTY_PROJECT_NAME}-admin.duckeighty.test
+#
+# Each service gets its own router/service name in Traefik so they do not
+# overwrite each other, and each sits on both `default` (for intra-compose
+# traffic) and `shared_ingress` (for ingress).
+
+services:
+  web:
+    expose:
+      - "8080"
+    networks:
+      default: {}
+      shared_ingress: {}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints=websecure"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls=true"
+      - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port=8080"
+
+  admin:
+    expose:
+      - "9000"
+    networks:
+      default: {}
+      shared_ingress: {}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-admin.rule=Host(`${DUCKEIGHTY_PROJECT_NAME}-admin.duckeighty.test`)"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-admin.entrypoints=websecure"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-admin.tls=true"
+      - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-admin.loadbalancer.server.port=9000"
+
+networks:
+  shared_ingress:
+    external: true
+    name: shared_ingress

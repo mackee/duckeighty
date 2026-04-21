@@ -596,3 +596,51 @@ When implementing duckeighty, prefer these choices:
 The most important property of duckeighty is this:
 
 > Applications should remain ordinary HTTP services. Duckeighty absorbs HTTPS, wildcard DNS, project separation, and host-based routing outside the applications.
+
+---
+
+## Use from an AI coding agent
+
+Duckeighty ships a single skill, `integrate`, that generates a
+`docker-compose.local.yaml` override for your existing Compose project. It
+follows the open SKILL.md spec so it works across Claude Code, Cursor,
+Codex, Gemini CLI, Antigravity, and any other agent that supports the
+format.
+
+### Install via `gh skill` (recommended, cross-agent)
+
+```bash
+# Claude Code user scope (also: --agent cursor / --agent codex / --agent gemini)
+gh skill install mackee/duckeighty integrate --agent claude-code --scope project
+
+# Agent-agnostic fallback (writes to .agents/skills/integrate/)
+gh skill install mackee/duckeighty integrate --scope project
+```
+
+After installation the skill appears as `integrate` and Claude (or your
+agent of choice) picks it up automatically when you ask to "expose this
+Compose app via duckeighty" inside a repo that has a `compose.yaml`.
+
+### Install via Claude Code plugin marketplace (Claude Code only)
+
+```
+/plugin marketplace add mackee/duckeighty
+/plugin install duckeighty@duckeighty
+```
+
+Claude Code namespaces the skill as `/duckeighty:integrate`.
+
+### What the skill does
+
+Given an existing `compose.yaml` / `docker-compose.yml`, the skill:
+
+1. figures out which service(s) to expose (asks if ambiguous)
+2. picks the in-container listen port (defaults to `8080`)
+3. writes `docker-compose.local.yaml` at the project root with correct
+   Traefik labels, list-form label syntax, and `shared_ingress` networking
+4. tells you the follow-up `docker compose up` command including the
+   `COMPOSE_PROJECT_NAME` / `DUCKEIGHTY_PROJECT_NAME` env contract
+
+The canonical templates the skill relies on live under
+`skills/integrate/references/` so they travel with the skill regardless of
+distribution path.

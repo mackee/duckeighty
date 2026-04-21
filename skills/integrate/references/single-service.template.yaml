@@ -1,0 +1,26 @@
+# Canonical single-service duckeighty override.
+# Replace `web` with the actual service name and 8080 with the actual
+# in-container listen port. Keep label keys in list form so
+# ${DUCKEIGHTY_PROJECT_NAME} in router/service names expands correctly.
+#
+# Generated URL: https://${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test
+
+services:
+  web:
+    expose:
+      - "8080"
+    networks:
+      default: {}
+      shared_ingress: {}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints=websecure"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls=true"
+      - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port=8080"
+
+networks:
+  shared_ingress:
+    external: true
+    name: shared_ingress
