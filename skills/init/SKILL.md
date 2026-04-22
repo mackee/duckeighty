@@ -37,22 +37,76 @@ every app repo they work in.
 
    Install it and confirm before proceeding.
 
-## Step 1 — clone (or locate) duckeighty
+## Step 1 — decide where duckeighty lives (ask the user)
 
-Default checkout path: `${HOME}/.duckeighty`. Let the user override; just
-make the chosen path explicit for every later step so doctor / init can
-find it again.
+Do not hardcode a path. Developers use different checkout layouts (ghq,
+`~/src/...`, custom). Probe the common layouts first, then ask the user
+which to use. Only clone once the path is confirmed.
+
+### 1a. Detect an existing checkout (cheap, no side effects)
+
+Try each of these in order, silently. First hit wins.
 
 ```
-CHECKOUT="${HOME}/.duckeighty"
-if [ ! -d "$CHECKOUT/.git" ]; then
-  git clone https://github.com/mackee/duckeighty "$CHECKOUT"
-fi
-cd "$CHECKOUT"
+# user-provided override
+[ -n "${DUCKEIGHTY_CHECKOUT:-}" ] && [ -d "$DUCKEIGHTY_CHECKOUT/.git" ] && echo "$DUCKEIGHTY_CHECKOUT"
+
+# ghq layout
+command -v ghq >/dev/null && ghq list --full-path github.com/mackee/duckeighty 2>/dev/null | head -1
+
+# common manual layouts
+for p in \
+  "$HOME/src/github.com/mackee/duckeighty" \
+  "$HOME/ghq/github.com/mackee/duckeighty" \
+  "$HOME/.duckeighty" \
+; do
+  [ -d "$p/.git" ] && echo "$p" && break
+done
 ```
 
-If the directory exists but is not a git clone, ask the user — do not
-overwrite.
+If one of these prints a path, confirm with the user ("Use the clone at
+`<path>`?"). If yes, set `CHECKOUT` to that path and **skip to step 2**.
+
+### 1b. Otherwise, clone — let the user pick the layout
+
+Ask the user to choose. Offer these three and default to whichever best
+matches their environment:
+
+1. **ghq** (default if `command -v ghq` succeeds):
+   ```
+   ghq get github.com/mackee/duckeighty
+   CHECKOUT="$(ghq list --full-path github.com/mackee/duckeighty | head -1)"
+   ```
+   This places the checkout under `$(ghq root)/github.com/mackee/duckeighty`.
+
+2. **Existing manual src tree** (e.g. `~/src/github.com/mackee/duckeighty`,
+   `~/code/github.com/mackee/duckeighty`). Ask the user for the path, then:
+   ```
+   CHECKOUT="<path user gave>"
+   mkdir -p "$(dirname "$CHECKOUT")"
+   git clone https://github.com/mackee/duckeighty "$CHECKOUT"
+   ```
+
+3. **Plain `~/.duckeighty`** (when the user has no existing convention):
+   ```
+   CHECKOUT="$HOME/.duckeighty"
+   git clone https://github.com/mackee/duckeighty "$CHECKOUT"
+   ```
+
+If the target directory exists but is not a git clone, stop and ask the
+user. Do not overwrite.
+
+### 1c. Persist the choice (optional but recommended)
+
+Suggest that the user add this to their shell rc so later runs of `init`
+and `doctor` pick up the path without re-probing:
+
+```
+export DUCKEIGHTY_CHECKOUT="$CHECKOUT"
+```
+
+All subsequent steps run from `$CHECKOUT`. Surface the final value in
+the summary to the user.
 
 ## Step 2 — install local CA and wildcard certificate
 

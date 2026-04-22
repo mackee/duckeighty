@@ -28,6 +28,13 @@ next action.
 This skill only diagnoses. Do not run `setup-ca`, `setup-resolver`, or
 `up` from here — direct the user to the init skill or the manual command.
 
+When a fix command is `./duckeighty.sh …`, the user needs to run it from
+their duckeighty checkout. Resolve that path before printing the fix, in
+this order: `$DUCKEIGHTY_CHECKOUT`, `ghq list --full-path github.com/mackee/duckeighty`,
+`~/src/github.com/mackee/duckeighty`, `~/ghq/github.com/mackee/duckeighty`,
+`~/.duckeighty`. If none match, tell the user to run the init skill
+first instead of guessing.
+
 ## 1. Docker is usable
 
 ```
