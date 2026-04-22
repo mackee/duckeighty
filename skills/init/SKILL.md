@@ -125,11 +125,13 @@ failure; suggest a tab reload.
 ```
 
 This creates the external `shared_ingress` network (if missing) and runs
-`docker compose -f infra/compose.yaml up -d`. After this, two containers
-should be running with `restart: unless-stopped`:
+`docker compose -f infra/compose.yaml up -d`. The compose file declares
+`name: duckeighty`, so `docker compose ls` lists it as the `duckeighty`
+project. After startup, two containers should be running with
+`restart: unless-stopped`:
 
-- `infra-traefik-1` — reverse proxy + TLS terminator on 127.0.0.1:80 / 443
-- `infra-dnsmasq-1` — DNS for `*.duckeighty.test` on 127.0.0.1:5354
+- `duckeighty-traefik-1` — reverse proxy + TLS terminator on 127.0.0.1:80 / 443
+- `duckeighty-dnsmasq-1` — DNS for `*.duckeighty.test` on 127.0.0.1:5354
 
 Both survive reboots as long as Docker restarts.
 

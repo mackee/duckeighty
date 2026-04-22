@@ -29,10 +29,22 @@ This skill only diagnoses. Do not run `setup-ca`, `setup-resolver`, or
 `up` from here — direct the user to the init skill or the manual command.
 
 When a fix command is `./duckeighty.sh …`, the user needs to run it from
-their duckeighty checkout. Use `$DUCKEIGHTY_CHECKOUT` if set, otherwise
-ask the user for the path. Do not guess from filesystem layout or
-tooling. If the user has no checkout yet, tell them to run the init
-skill first instead of printing a fix command.
+their duckeighty checkout. Resolve the path in this order, no guessing:
+
+1. `$DUCKEIGHTY_CHECKOUT` env var if set.
+2. If the ingress is running, ask Docker directly:
+
+   ```
+   docker compose ls --format json \
+     | python3 -c "import json,sys,os; p=next((x for x in json.load(sys.stdin) if x['Name']=='duckeighty'),None); print(os.path.dirname(os.path.dirname(p['ConfigFiles'])) if p else '')"
+   ```
+
+   This returns the checkout root (parent of `infra/compose.yaml`) when
+   the `duckeighty` project is running.
+3. Otherwise ask the user for the path.
+
+If the user has no checkout at all, tell them to run the init skill
+first instead of printing a fix command.
 
 ## 1. Docker is usable
 
@@ -51,23 +63,23 @@ docker network inspect shared_ingress >/dev/null 2>&1 && echo ok || echo missing
 `missing` → "Run `./duckeighty.sh up` from the duckeighty checkout. It
 creates the network before `compose up`."
 
-## 3. Traefik is running and joined to `shared_ingress`
+## 3. `duckeighty` compose project is up
 
 ```
-docker ps --filter 'name=traefik' --format '{{.Names}}\t{{.Networks}}\t{{.Status}}'
+docker compose ls --format json | python3 -c "import json,sys; print(next((p['Status'] for p in json.load(sys.stdin) if p['Name']=='duckeighty'),'missing'))"
 ```
 
-Expect at least one row whose Networks column contains `shared_ingress`.
-If traefik is not running → same fix as #2. If it is running but not on
-`shared_ingress`, the user's ingress compose has diverged from upstream.
+Expect something like `running(2)`. `missing` → `./duckeighty.sh up`.
 
-## 4. dnsmasq is running
+## 4. Both ingress containers exist and are on `shared_ingress`
 
 ```
-docker ps --filter 'ancestor=dockurr/dnsmasq' --format '{{.Names}}\t{{.Status}}'
+docker ps --filter 'label=com.docker.compose.project=duckeighty' --format '{{.Names}}\t{{.Networks}}\t{{.Status}}'
 ```
 
-Expect one running container. Not running → `./duckeighty.sh up`.
+Expect two rows: `duckeighty-traefik-1` and `duckeighty-dnsmasq-1`, both
+Up. The traefik row's Networks column must contain `shared_ingress`; if
+not, the ingress compose diverged from upstream.
 
 ## 5. macOS resolver entry
 
@@ -127,8 +139,8 @@ work, and the hostname just has no matching router yet. Other failures:
 check                          status    fix
 1. docker daemon               OK        —
 2. shared_ingress network      OK        —
-3. traefik container           OK        —
-4. dnsmasq container           OK        —
+3. duckeighty compose project  OK        —
+4. traefik + dnsmasq on net    OK        —
 5. /etc/resolver/…             MISSING   ./duckeighty.sh setup-resolver
 6. DNS resolution              FAIL      (after step 5)
 7. mkcert local CA             OK        —
