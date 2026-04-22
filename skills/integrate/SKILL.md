@@ -70,16 +70,23 @@ output:
 ## Prerequisites to surface to the user
 
 Before the override is useful, the duckeighty ingress stack must be running
-on the host. From a checkout of the duckeighty repo:
+on the host. The ingress is host-wide: one install per developer, shared by
+every app repo.
 
-```
-./duckeighty.sh setup-ca        # once: mkcert local CA
-./duckeighty.sh setup-resolver  # once: /etc/resolver entry (macOS)
-./duckeighty.sh up              # starts traefik + dnsmasq
-```
+- If the user has **never set up duckeighty on this host**, point them to
+  the `init` skill (sibling of this one) — it clones duckeighty, installs
+  the mkcert CA, the macOS resolver entry, and brings up traefik + dnsmasq.
+- If the user **might have it set up but is unsure** (URL 404s, TLS error,
+  NXDOMAIN), point them to the `doctor` skill first. It only diagnoses.
+- If the user wants to do it manually, from a duckeighty checkout:
 
-If the user has not done this, tell them — do NOT try to run those commands
-from inside the application repo.
+  ```
+  ./duckeighty.sh setup-ca        # once: mkcert local CA
+  ./duckeighty.sh setup-resolver  # once: /etc/resolver entry (macOS, sudo)
+  ./duckeighty.sh up              # starts traefik + dnsmasq
+  ```
+
+Do not run any of those commands from inside the application repo itself.
 
 ## Do / Don't
 

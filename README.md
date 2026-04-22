@@ -601,25 +601,33 @@ The most important property of duckeighty is this:
 
 ## Use from an AI coding agent
 
-Duckeighty ships a single skill, `integrate`, that generates a
-`docker-compose.local.yaml` override for your existing Compose project. It
-follows the open SKILL.md spec so it works across Claude Code, Cursor,
-Codex, Gemini CLI, Antigravity, and any other agent that supports the
-format.
+Duckeighty ships three skills that follow the open SKILL.md spec, so they
+work across Claude Code, Cursor, Codex, Gemini CLI, Antigravity, and any
+other agent that supports the format:
+
+| Skill       | Purpose                                                                                                         |
+| :---------- | :-------------------------------------------------------------------------------------------------------------- |
+| `init`      | One-time per-host bootstrap: clone duckeighty, install mkcert CA, install the macOS resolver, start ingress.    |
+| `doctor`    | Read-only diagnosis: which of network / traefik / dnsmasq / resolver / DNS / CA / HTTPS is actually working.    |
+| `integrate` | Per-app: generate `docker-compose.local.yaml` so the app routes through `*.duckeighty.test`.                    |
 
 ### Install via `gh skill` (recommended, cross-agent)
 
 ```bash
-# Claude Code user scope (also: --agent cursor / --agent codex / --agent gemini)
+# Claude Code, user scope (also: --agent cursor / --agent codex / --agent gemini)
+gh skill install mackee/duckeighty init      --agent claude-code --scope user
+gh skill install mackee/duckeighty doctor    --agent claude-code --scope user
 gh skill install mackee/duckeighty integrate --agent claude-code --scope project
 
-# Agent-agnostic fallback (writes to .agents/skills/integrate/)
+# Agent-agnostic fallback (writes to .agents/skills/<name>/)
+gh skill install mackee/duckeighty init      --scope user
+gh skill install mackee/duckeighty doctor    --scope user
 gh skill install mackee/duckeighty integrate --scope project
 ```
 
-After installation the skill appears as `integrate` and Claude (or your
-agent of choice) picks it up automatically when you ask to "expose this
-Compose app via duckeighty" inside a repo that has a `compose.yaml`.
+`init` and `doctor` are host-wide operations, so installing them at `user`
+scope is the natural fit. `integrate` is per-app, so `project` scope keeps
+it with the repo it's used in.
 
 ### Install via Claude Code plugin marketplace (Claude Code only)
 
@@ -628,19 +636,18 @@ Compose app via duckeighty" inside a repo that has a `compose.yaml`.
 /plugin install duckeighty@duckeighty
 ```
 
-Claude Code namespaces the skill as `/duckeighty:integrate`.
+Claude Code namespaces the skills as `/duckeighty:init`,
+`/duckeighty:doctor`, and `/duckeighty:integrate`.
 
-### What the skill does
+### Typical flow
 
-Given an existing `compose.yaml` / `docker-compose.yml`, the skill:
+1. `/duckeighty:init` — once per developer machine.
+2. `/duckeighty:integrate` — once per app repo, creates
+   `docker-compose.local.yaml`. Commit it or keep it local per your
+   team's convention.
+3. `/duckeighty:doctor` — any time a URL 404s, NXDOMAINs, or TLS fails,
+   to find the single next command to run.
 
-1. figures out which service(s) to expose (asks if ambiguous)
-2. picks the in-container listen port (defaults to `8080`)
-3. writes `docker-compose.local.yaml` at the project root with correct
-   Traefik labels, list-form label syntax, and `shared_ingress` networking
-4. tells you the follow-up `docker compose up` command including the
-   `COMPOSE_PROJECT_NAME` / `DUCKEIGHTY_PROJECT_NAME` env contract
-
-The canonical templates the skill relies on live under
-`skills/integrate/references/` so they travel with the skill regardless of
-distribution path.
+The canonical templates that `integrate` emits live under
+`skills/integrate/references/` so they travel with the skill regardless
+of distribution path.
