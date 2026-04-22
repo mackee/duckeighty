@@ -37,69 +37,51 @@ every app repo they work in.
 
    Install it and confirm before proceeding.
 
-## Step 1 — decide where duckeighty lives (ask the user)
+## Step 1 — decide where duckeighty lives (always ask the user)
 
-Do not hardcode a path. Developers use different checkout layouts (ghq,
-`~/src/...`, custom). Probe the common layouts first, then ask the user
-which to use. Only clone once the path is confirmed.
+Do not hardcode a path. Developers use different checkout layouts and the
+skill has no business assuming which one. The only auto-accepted value
+is an explicit `DUCKEIGHTY_CHECKOUT` env var the user has set previously.
 
-### 1a. Detect an existing checkout (cheap, no side effects)
-
-Try each of these in order, silently. First hit wins.
+### 1a. Honor an explicit override
 
 ```
-# user-provided override
-[ -n "${DUCKEIGHTY_CHECKOUT:-}" ] && [ -d "$DUCKEIGHTY_CHECKOUT/.git" ] && echo "$DUCKEIGHTY_CHECKOUT"
-
-# ghq layout
-command -v ghq >/dev/null && ghq list --full-path github.com/mackee/duckeighty 2>/dev/null | head -1
-
-# common manual layouts
-for p in \
-  "$HOME/src/github.com/mackee/duckeighty" \
-  "$HOME/ghq/github.com/mackee/duckeighty" \
-  "$HOME/.duckeighty" \
-; do
-  [ -d "$p/.git" ] && echo "$p" && break
-done
+if [ -n "${DUCKEIGHTY_CHECKOUT:-}" ] && [ -d "$DUCKEIGHTY_CHECKOUT/.git" ]; then
+  CHECKOUT="$DUCKEIGHTY_CHECKOUT"
+fi
 ```
 
-If one of these prints a path, confirm with the user ("Use the clone at
-`<path>`?"). If yes, set `CHECKOUT` to that path and **skip to step 2**.
+If set and valid, confirm with the user ("Use the clone at `$CHECKOUT`?").
+If yes, skip to step 2.
 
-### 1b. Otherwise, clone — let the user pick the layout
+### 1b. Otherwise, present the choice
 
-Ask the user to choose. Offer these three and default to whichever best
-matches their environment:
+Always present these options to the user and let them pick. Do not guess
+based on filesystem layout or tool availability.
 
-1. **ghq** (default if `command -v ghq` succeeds):
-   ```
-   ghq get github.com/mackee/duckeighty
-   CHECKOUT="$(ghq list --full-path github.com/mackee/duckeighty | head -1)"
-   ```
-   This places the checkout under `$(ghq root)/github.com/mackee/duckeighty`.
+| # | Path                                         | When it fits                                            |
+|---|----------------------------------------------|---------------------------------------------------------|
+| 1 | `~/.duckeighty`                              | No existing convention. Shortest path, skill-owned.     |
+| 2 | `~/src/github.com/mackee/duckeighty`         | You keep repos under `~/src/<host>/<owner>/<repo>`.     |
+| 3 | A custom path the user types                 | Any other layout the user prefers.                      |
 
-2. **Existing manual src tree** (e.g. `~/src/github.com/mackee/duckeighty`,
-   `~/code/github.com/mackee/duckeighty`). Ask the user for the path, then:
-   ```
-   CHECKOUT="<path user gave>"
-   mkdir -p "$(dirname "$CHECKOUT")"
-   git clone https://github.com/mackee/duckeighty "$CHECKOUT"
-   ```
+If the user picks option 3, ask them for the absolute path.
 
-3. **Plain `~/.duckeighty`** (when the user has no existing convention):
-   ```
-   CHECKOUT="$HOME/.duckeighty"
-   git clone https://github.com/mackee/duckeighty "$CHECKOUT"
-   ```
+Once the path is chosen:
 
-If the target directory exists but is not a git clone, stop and ask the
-user. Do not overwrite.
+```
+CHECKOUT="<chosen>"
+mkdir -p "$(dirname "$CHECKOUT")"
+git clone https://github.com/mackee/duckeighty "$CHECKOUT"
+```
+
+If `$CHECKOUT` exists but is not a git clone, stop and ask the user. Do
+not overwrite.
 
 ### 1c. Persist the choice (optional but recommended)
 
-Suggest that the user add this to their shell rc so later runs of `init`
-and `doctor` pick up the path without re-probing:
+Suggest the user add this to their shell rc so later `init` / `doctor`
+runs skip the prompt:
 
 ```
 export DUCKEIGHTY_CHECKOUT="$CHECKOUT"
