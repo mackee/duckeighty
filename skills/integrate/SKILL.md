@@ -64,7 +64,20 @@ output:
 3. Read the single- or multi-service reference template depending on count.
 4. Write `docker-compose.local.yaml` at the project root. One labeled block
    per exposed service, following all hard rules above.
-5. Print the follow-up run command for the user (see
+5. Keep the override out of the target repo's tracked set. Default to the
+   **non-invasive** path: add the filename to `.git/info/exclude` so it
+   stays out of `git status` without modifying any tracked file:
+
+   ```
+   f=".git/info/exclude"
+   test -f "$f" && ! grep -qxF docker-compose.local.yaml "$f" \
+     && printf '\n# duckeighty (local, per-developer)\ndocker-compose.local.yaml\n' >> "$f"
+   ```
+
+   If the user signals they want the whole team on duckeighty, offer to
+   append the line to the target's `.gitignore` instead (that change gets
+   committed). Do not pick the `.gitignore` path by default.
+6. Print the follow-up run command for the user (see
    [references/conventions.md](references/conventions.md)).
 
 ## Prerequisites to surface to the user
