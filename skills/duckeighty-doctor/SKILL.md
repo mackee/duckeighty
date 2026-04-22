@@ -1,5 +1,5 @@
 ---
-name: doctor
+name: duckeighty-doctor
 description: >-
   Diagnose whether the duckeighty local HTTPS ingress is correctly set up
   on this host. Checks the shared_ingress Docker network, traefik and
@@ -10,7 +10,7 @@ description: >-
   TRIGGER: the user reports that a *.duckeighty.test URL returns 404,
   NXDOMAIN, a TLS error, or connection refused; asks to check whether
   duckeighty is running; asks to debug the ingress; or is about to use
-  the integrate skill and wants to confirm the stack is up first.
+  the duckeighty-integrate skill and wants to confirm the stack is up first.
   SKIP: issues unrelated to the ingress path (e.g. the user is debugging
   application logic, not routing / DNS / TLS).
 allowed-tools:
@@ -26,7 +26,7 @@ a compact table (check / status / fix) and point the user to the single
 next action.
 
 This skill only diagnoses. Do not run `setup-ca`, `setup-resolver`, or
-`up` from here — direct the user to the init skill or the manual command.
+`up` from here — direct the user to the duckeighty-init skill or the manual command.
 
 When a fix command is `./duckeighty.sh …`, the user needs to run it from
 their duckeighty checkout. Resolve the path in this order, no guessing:
@@ -43,7 +43,7 @@ their duckeighty checkout. Resolve the path in this order, no guessing:
    the `duckeighty` project is running.
 3. Otherwise ask the user for the path.
 
-If the user has no checkout at all, tell them to run the init skill
+If the user has no checkout at all, tell them to run the duckeighty-init skill
 first instead of printing a fix command.
 
 ## 1. Docker is usable

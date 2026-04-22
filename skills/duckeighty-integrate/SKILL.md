@@ -1,5 +1,5 @@
 ---
-name: integrate
+name: duckeighty-integrate
 description: >-
   Generate a docker-compose.local.yaml override that wires an existing Docker
   Compose project into duckeighty's shared local HTTPS ingress, so each
@@ -87,10 +87,12 @@ on the host. The ingress is host-wide: one install per developer, shared by
 every app repo.
 
 - If the user has **never set up duckeighty on this host**, point them to
-  the `init` skill (sibling of this one) — it clones duckeighty, installs
-  the mkcert CA, the macOS resolver entry, and brings up traefik + dnsmasq.
+  the `duckeighty-init` skill (sibling of this one) — it clones duckeighty,
+  installs the mkcert CA, the macOS resolver entry, and brings up traefik +
+  dnsmasq.
 - If the user **might have it set up but is unsure** (URL 404s, TLS error,
-  NXDOMAIN), point them to the `doctor` skill first. It only diagnoses.
+  NXDOMAIN), point them to the `duckeighty-doctor` skill first. It only
+  diagnoses.
 - If the user wants to do it manually, from a duckeighty checkout:
 
   ```

@@ -1,17 +1,17 @@
 ---
-name: init
+name: duckeighty-init
 description: >-
   Bootstrap a host for duckeighty: clone the duckeighty repository locally
   if it is missing, trust the mkcert local CA, install the macOS
   /etc/resolver entry for *.duckeighty.test, and bring up the shared
   traefik + dnsmasq ingress stack. After one invocation per host, every
-  app repo only needs the integrate skill to generate its
+  app repo only needs the duckeighty-integrate skill to generate its
   docker-compose.local.yaml.
   TRIGGER: the user is new to duckeighty, has never run ./duckeighty.sh
   up, asks to "set up duckeighty" / "install the local HTTPS ingress",
-  or the doctor skill reported several failing checks at once.
+  or the duckeighty-doctor skill reported several failing checks at once.
   SKIP: the user already has a working duckeighty checkout and a running
-  ingress (run the doctor skill first if unsure).
+  ingress (run the duckeighty-doctor skill first if unsure).
 allowed-tools:
   - Bash
   - Read
@@ -137,7 +137,7 @@ Both survive reboots as long as Docker restarts.
 
 ## Step 5 — verify
 
-Suggest running the doctor skill next, or manually:
+Suggest running the duckeighty-doctor skill next, or manually:
 
 ```
 "$CHECKOUT"/duckeighty.sh check probe.duckeighty.test
@@ -155,7 +155,7 @@ router yet — which is correct before any app is onboarded.
 
 ## After init
 
-From any application repo with a `compose.yaml`, use the integrate skill
+From any application repo with a `compose.yaml`, use the duckeighty-integrate skill
 to generate `docker-compose.local.yaml`. The ingress stack stays running
 in the background; no per-app changes under `infra/` are ever needed.
 
