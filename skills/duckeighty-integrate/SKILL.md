@@ -14,6 +14,7 @@ description: >-
   docker-compose.local.yaml already attaches the target service(s) to
   shared_ingress with correct traefik labels.
 allowed-tools: Read Glob Grep Write Edit
+license: MIT
 ---
 
 # duckeighty: add a docker-compose.local.yaml override

@@ -13,6 +13,7 @@ description: >-
   SKIP: the user already has a working duckeighty checkout and a running
   ingress (run the duckeighty-doctor skill first if unsure).
 allowed-tools: Bash Read
+license: MIT
 ---
 
 # duckeighty: init (one-time per-host ingress bootstrap)

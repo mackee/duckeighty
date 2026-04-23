@@ -6,5 +6,6 @@
     "name": "mackee"
   },
   "homepage": "https://github.com/mackee/duckeighty",
-  "repository": "https://github.com/mackee/duckeighty"
+  "repository": "https://github.com/mackee/duckeighty",
+  "license": "MIT"
 }

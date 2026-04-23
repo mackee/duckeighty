@@ -14,6 +14,7 @@ description: >-
   SKIP: issues unrelated to the ingress path (e.g. the user is debugging
   application logic, not routing / DNS / TLS).
 allowed-tools: Bash Read
+license: MIT
 ---
 
 # duckeighty: doctor
