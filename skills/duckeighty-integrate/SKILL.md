@@ -113,3 +113,64 @@ Do not run any of those commands from inside the application repo itself.
   terminates TLS at the ingress layer.
 - Do not guess service names from the `compose.yaml` file name; use the keys
   under `services:`.
+- If any exposed service also needs to **call another duckeighty hostname
+  from inside the container** (OIDC discovery, webhooks, internal HTTPS),
+  add the `extra_hosts` + mkcert CA bind-mount pattern to the caller. See
+  [references/conventions.md](references/conventions.md) §
+  "Container-to-container calls over `*.duckeighty.test`".
+- If the service is a dev server (Vite / Next dev / webpack-dev-server),
+  whitelist the duckeighty hostname in its allowed-hosts config. See
+  [references/conventions.md](references/conventions.md) §
+  "Dev-server allowed-hosts gotcha".
+
+## devcontainer-based projects
+
+If the target project is started through the `devcontainer` CLI (VS Code
+Dev Containers) rather than plain `docker compose up`, two extra bits
+need attention because the CLI owns the `docker compose` invocation.
+
+### 1. Make the override visible to devcontainer CLI
+
+The CLI only loads compose files listed in `dockerComposeFile` in
+`.devcontainer/devcontainer.json`. The override has to be listed
+explicitly:
+
+```json
+"dockerComposeFile": [
+  "./docker-compose.yml",
+  "./docker-compose.local.yaml"
+]
+```
+
+`devcontainer.json` is usually tracked, so editing it pulls duckeighty
+into the repo's pushed files. If the team doesn't all use duckeighty, or
+the author wants zero duckeighty trace in tracked code, use the CLI's
+`--override-config` flag against a **separate** gitignored
+`devcontainer.local.json` instead of editing `devcontainer.json`:
+
+```
+devcontainer up --workspace-folder . \
+  --override-config .devcontainer/devcontainer.local.json
+```
+
+`devcontainer.local.json` is a full devcontainer config (not merged —
+`--override-config` replaces). Copy the tracked one and add the
+`dockerComposeFile` array in the copy. Add `devcontainer.local.json`
+and `docker-compose.local.yaml` to `.git/info/exclude` or `.gitignore`.
+
+### 2. Call `update-ca-certificates` at start-up for CA trust
+
+If the service inside the container calls other `*.duckeighty.test`
+URLs (OIDC discovery, webhooks, etc. — see §"Container-to-container
+calls over `*.duckeighty.test`" in
+[references/conventions.md](references/conventions.md)), the mkcert CA
+has to be registered at start-up. devcontainer's `postStartCommand` is
+the right hook:
+
+```json
+"postStartCommand": "sudo update-ca-certificates && <existing command>"
+```
+
+Microsoft's `mcr.microsoft.com/devcontainers/base` images ship `sudo`
+and `ca-certificates` preinstalled. Custom base images may need either
+to be installed via a feature or to run the command without `sudo`.
