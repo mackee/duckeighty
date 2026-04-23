@@ -129,47 +129,44 @@ A practical implementation should pass a normalized value separately, for exampl
 
 ---
 
-## Expected repository layout
-
-A minimal implementation may use a structure like this:
+## Repository layout
 
 ```text
 .
 ├── README.md
+├── duckeighty.sh                         # single CLI entry point (setup-ca / setup-resolver / up / check)
 ├── infra/
-│   ├── compose.yaml
-│   ├── .env.example
+│   ├── compose.yaml                      # traefik + dnsmasq, compose project name `duckeighty`
 │   ├── traefik/
-│   │   ├── traefik.yaml
-│   │   └── dynamic/
-│   │       └── tls.yaml
-│   ├── dns/
-│   │   └── ...
-│   └── certs/
+│   │   ├── traefik.yaml                  # static config, HTTP→HTTPS redirect
+│   │   └── dynamic/tls.yaml              # wildcard cert via file provider
+│   ├── dns/dnsmasq.conf                  # address=/duckeighty.test/127.0.0.1
+│   └── certs/                            # mkcert output, gitignored
 ├── templates/
-│   ├── docker-compose.local.yaml
-│   └── .env.example
-├── scripts/
-│   ├── setup-local-ca.sh
-│   ├── setup-macos-resolver.sh
-│   ├── normalize-project-name.sh
-│   ├── ensure-network.sh
-│   ├── up-ingress.sh
-│   ├── render-hostname.sh
-│   └── check-host.sh
-└── examples/
-    └── simple-app/
-        ├── compose.yaml
-        ├── docker-compose.local.yaml
-        └── app/
+│   └── docker-compose.local.yaml         # per-app override template
+├── skills/                               # agent skills (open SKILL.md spec)
+│   ├── duckeighty-init/SKILL.md
+│   ├── duckeighty-doctor/SKILL.md
+│   └── duckeighty-integrate/
+│       ├── SKILL.md
+│       └── references/
+├── examples/
+│   └── simple-app/                       # nginx:alpine + envsubst, no Dockerfile
+│       ├── compose.yaml
+│       ├── docker-compose.local.yaml
+│       └── default.conf.template
+└── .claude-plugin/
+    ├── plugin.json                       # Claude Code plugin manifest
+    └── marketplace.json                  # self-listing single-plugin marketplace
 ```
 
-The exact directory names may change, but the implementation should include:
+The implementation includes:
 
-* an ingress stack
-* an application override template
-* setup scripts
-* at least one runnable example
+* an ingress stack (`infra/`)
+* an application override template (`templates/`)
+* a single CLI entry point (`duckeighty.sh`)
+* one runnable example (`examples/simple-app/`)
+* three agent skills (`skills/duckeighty-{init,doctor,integrate}/`)
 
 ---
 
@@ -237,11 +234,12 @@ services:
       default: {}
       shared_ingress: {}
     labels:
-      traefik.enable: "true"
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule: "Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints: "websecure"
-      traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls: "true"
-      traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port: "8080"
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=Host(`${DUCKEIGHTY_PROJECT_NAME}-web.duckeighty.test`)"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints=websecure"
+      - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls=true"
+      - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port=8080"
 
 networks:
   shared_ingress:
@@ -249,7 +247,10 @@ networks:
     name: shared_ingress
 ```
 
-This is only a pattern. A production-ready template should avoid accidental name collisions and make the variable contract explicit.
+Labels **must** be written in list form (`- "key=value"`), not a YAML
+mapping. Compose does not expand `${VAR}` inside mapping *keys*, so the
+`${DUCKEIGHTY_PROJECT_NAME}` token in the router / service name would
+stay literal and Traefik would end up with no matching router.
 
 ---
 
@@ -293,87 +294,32 @@ port 5354
 ```
 
 The actual port may vary depending on the DNS implementation.
+duckeighty uses `5354` to stay clear of macOS mDNSResponder on `5353`.
 
-The setup script should create or update this resolver file.
+`./duckeighty.sh setup-resolver` creates or updates this file (sudo).
 
 ---
 
-## Required scripts
+## CLI: `duckeighty.sh`
 
-A practical duckeighty implementation should include the following scripts.
+A single shell script at the repository root provides all operator
+actions as subcommands:
 
-### `normalize-project-name.sh`
+```
+./duckeighty.sh <subcommand> [args]
+```
 
-Input:
+| Subcommand       | Responsibility                                                                                           |
+| :--------------- | :------------------------------------------------------------------------------------------------------- |
+| `setup-ca`       | Verify `mkcert`, run `mkcert -install`, generate a wildcard cert into `infra/certs/`. One-time.          |
+| `setup-resolver` | Write `/etc/resolver/duckeighty.test` pointing at `127.0.0.1:5354` (macOS, sudo). One-time.              |
+| `up`             | Ensure the external `shared_ingress` network exists, then `docker compose -f infra/compose.yaml up -d`.  |
+| `check <host>`   | Verify DNS (`dig +short @127.0.0.1 -p 5354`) and HTTPS reachability for a duckeighty hostname.           |
 
-* arbitrary project name
-
-Output:
-
-* normalized hostname-safe project name
-
-Responsibilities:
-
-* lowercase
-* replace `/` and `.` with `-`
-* optionally normalize other special characters
-
-### `render-hostname.sh`
-
-Input:
-
-* project name
-* service name
-
-Output:
-
-* `{project_name}-{service_name}.duckeighty.test`
-
-Responsibilities:
-
-* normalize the project name first
-* return the final hostname
-
-### `ensure-network.sh`
-
-Responsibilities:
-
-* ensure `shared_ingress` exists
-* create it if missing
-* be safe to run multiple times
-
-### `setup-local-ca.sh`
-
-Responsibilities:
-
-* verify `mkcert`
-* install the local CA
-* generate wildcard certificates
-* place certificate files in the expected location
-
-### `setup-macos-resolver.sh`
-
-Responsibilities:
-
-* ensure `/etc/resolver` exists
-* create or update `/etc/resolver/duckeighty.test`
-* point it to the local DNS endpoint
-
-### `up-ingress.sh`
-
-Responsibilities:
-
-* ensure `shared_ingress` exists
-* start the ingress Compose stack
-* print useful follow-up validation instructions
-
-### `check-host.sh`
-
-Responsibilities:
-
-* verify DNS resolution for a hostname
-* verify HTTPS connectivity
-* optionally print certificate metadata
+Host name normalization (lowercase, non-alphanumeric runs collapse to
+`-`, trim) is not a subcommand — `COMPOSE_PROJECT_NAME` does not accept
+`/` anyway, so the normalized value is what the user passes to both
+`COMPOSE_PROJECT_NAME` and `DUCKEIGHTY_PROJECT_NAME` directly.
 
 ---
 
@@ -422,27 +368,30 @@ The initial version only needs one of them.
 ### 1. Set up local CA
 
 ```bash
-./scripts/setup-local-ca.sh
+./duckeighty.sh setup-ca
 ```
 
 ### 2. Set up macOS resolver
 
 ```bash
-./scripts/setup-macos-resolver.sh
+./duckeighty.sh setup-resolver
 ```
 
 ### 3. Start ingress
 
 ```bash
-./scripts/up-ingress.sh
+./duckeighty.sh up
 ```
 
 ### 4. Start an app under a project name
 
+`COMPOSE_PROJECT_NAME` does not accept `/`, so pass the normalized
+hostname-safe value to both env vars:
+
 ```bash
-COMPOSE_PROJECT_NAME=feature/foo \
-DUCKEIGHTY_PROJECT_NAME=$(./scripts/normalize-project-name.sh "feature/foo") \
-docker compose -f compose.yaml -f docker-compose.local.yaml up -d
+NAME=feature-foo
+COMPOSE_PROJECT_NAME="$NAME" DUCKEIGHTY_PROJECT_NAME="$NAME" \
+  docker compose -f compose.yaml -f docker-compose.local.yaml up -d
 ```
 
 ### 5. Access the service
@@ -454,12 +403,12 @@ https://feature-foo-web.duckeighty.test
 ### 6. Start another worktree in parallel
 
 ```bash
-COMPOSE_PROJECT_NAME=feature/bar \
-DUCKEIGHTY_PROJECT_NAME=$(./scripts/normalize-project-name.sh "feature/bar") \
-docker compose -f compose.yaml -f docker-compose.local.yaml up -d
+NAME=feature-bar
+COMPOSE_PROJECT_NAME="$NAME" DUCKEIGHTY_PROJECT_NAME="$NAME" \
+  docker compose -f compose.yaml -f docker-compose.local.yaml up -d
 ```
 
-Now both should coexist:
+Now both coexist:
 
 * `https://feature-foo-web.duckeighty.test`
 * `https://feature-bar-web.duckeighty.test`
@@ -481,46 +430,42 @@ A correct implementation should make all of the following true:
 
 ---
 
-## Example implementation targets
+## Example app (`examples/simple-app/`)
 
-A minimal complete implementation should include:
+The bundled example runs the official `nginx:alpine` image unmodified
+and uses its built-in `/etc/nginx/templates/*.template` envsubst step
+to render a response body containing the project and service name.
+No Dockerfile, no `docker-entrypoint.d/` script, no image build.
 
-* one ingress stack under `infra/`
-* one reusable application override template under `templates/`
-* one simple example app under `examples/simple-app/`
-* setup scripts under `scripts/`
+The app:
 
-The example app should:
-
-* listen on `8080`
-* return enough identifying information to distinguish environments
-* be easy to run twice under different project names
+* listens on `8080`
+* returns HTML with `project=<name>` / `service=<name>` so parallel
+  environments are visually distinguishable
+* is easy to run twice under different project names (see §Example
+  usage)
 
 ---
 
 ## Testing guidance
 
-A coding agent implementing duckeighty should verify at least the following.
+A coding agent verifying duckeighty should check:
 
-### Script-level checks
+### End-to-end
 
-* project name normalization works as documented
-* hostname rendering matches the naming model
-* setup scripts are idempotent when practical
+1. `./duckeighty.sh up` starts the `duckeighty` compose project with
+   traefik + dnsmasq running.
+2. `./duckeighty.sh check <host>.duckeighty.test` returns `127.0.0.1`
+   from dig and a successful HTTPS status line (404 from Traefik when
+   no app is yet registered for that host is the happy path).
+3. Bring up the example app twice under two `NAME` values and confirm
+   each hostname returns its own `project=<name>` body.
 
-### End-to-end checks
+### Manual
 
-1. start ingress
-2. start one example app
-3. resolve `foo-web.duckeighty.test`
-4. verify HTTPS works
-5. start the same example app under a second project name
-6. verify that the second hostname reaches the second environment
-
-### Manual checks
-
-* no browser certificate warning
-* `curl https://foo-web.duckeighty.test` succeeds
+* no browser certificate warning on a `*.duckeighty.test` URL
+* `curl -sI https://<host>.duckeighty.test/` returns a `HTTP/2` status
+  line and a Traefik-served response
 * stopping an app does not stop ingress
 * stopping ingress does not destroy app stacks
 
