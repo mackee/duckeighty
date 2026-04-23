@@ -13,9 +13,7 @@ description: >-
   the duckeighty-integrate skill and wants to confirm the stack is up first.
   SKIP: issues unrelated to the ingress path (e.g. the user is debugging
   application logic, not routing / DNS / TLS).
-allowed-tools:
-  - Bash
-  - Read
+allowed-tools: Bash Read
 ---
 
 # duckeighty: doctor

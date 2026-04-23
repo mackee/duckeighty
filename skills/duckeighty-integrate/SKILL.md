@@ -13,12 +13,7 @@ description: >-
   SKIP: projects without Docker Compose, or projects whose existing
   docker-compose.local.yaml already attaches the target service(s) to
   shared_ingress with correct traefik labels.
-allowed-tools:
-  - Read
-  - Glob
-  - Grep
-  - Write
-  - Edit
+allowed-tools: Read Glob Grep Write Edit
 ---
 
 # duckeighty: add a docker-compose.local.yaml override

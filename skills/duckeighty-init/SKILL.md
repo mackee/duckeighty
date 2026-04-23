@@ -12,9 +12,7 @@ description: >-
   or the duckeighty-doctor skill reported several failing checks at once.
   SKIP: the user already has a working duckeighty checkout and a running
   ingress (run the duckeighty-doctor skill first if unsure).
-allowed-tools:
-  - Bash
-  - Read
+allowed-tools: Bash Read
 ---
 
 # duckeighty: init (one-time per-host ingress bootstrap)
