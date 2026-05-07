@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>duckeighty</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e0af68'/><circle cx='20' cy='13' r='2' fill='%230f1115'/><path d='M2 16 q5 -3 9 0 q-5 3 -9 0z' fill='%23ff9d00'/></svg>">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #262b36;
+      --fg: #e6e8ee;
+      --muted: #8b93a4;
+      --accent: #7aa2f7;
+      --ok: #9ece6a;
+      --warn: #e0af68;
+      --err: #f7768e;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #fafbfc;
+        --panel: #ffffff;
+        --border: #e5e7eb;
+        --fg: #1f2328;
+        --muted: #6b7280;
+        --accent: #0969da;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+        --err: #cf222e;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font: 14px/1.5 ui-sans-serif, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 32px 24px 64px;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    header {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 20px; font-weight: 600; margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .count { color: var(--muted); font-size: 13px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .empty, .loading, .error {
+      padding: 24px; text-align: center; color: var(--muted);
+    }
+    .error { color: var(--err); }
+    .group + .group { border-top: 1px solid var(--border); }
+    .group-head {
+      display: flex; align-items: baseline; gap: 10px;
+      padding: 10px 16px;
+      background: color-mix(in srgb, var(--panel) 92%, var(--fg));
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .group-head .project {
+      color: var(--fg);
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    ul { list-style: none; margin: 0; padding: 0; }
+    li {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px 10px 28px;
+      border-top: 1px solid var(--border);
+    }
+    a.host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    a.host:hover { text-decoration: underline; }
+    .meta {
+      display: flex; gap: 8px; align-items: center;
+      color: var(--muted); font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .status-enabled { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
+    .status-disabled, .status-warning { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+    .status-error { color: var(--err); border-color: color-mix(in srgb, var(--err) 40%, var(--border)); }
+    footer {
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: 12px;
+      display: flex; justify-content: space-between;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    footer a { color: var(--muted); }
+  </style>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body>
+  <div class="wrap" x-data="app()" x-init="start()">
+    <header>
+      <h1>duckeighty.test</h1>
+      <div class="count">
+        <span x-text="entries.length"></span>
+        <span> service<span x-show="entries.length !== 1">s</span></span>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="loading" x-show="loading && entries.length === 0 && !error">loading…</div>
+      <div class="error" x-show="error" x-text="error"></div>
+      <div class="empty" x-show="!loading && !error && entries.length === 0">
+        no <code>*.duckeighty.test</code> services registered yet.
+      </div>
+      <template x-for="g in groups" :key="g.project">
+        <section class="group">
+          <div class="group-head">
+            <span class="project" x-text="g.project || '(no project)'"></span>
+            <span x-text="g.items.length + ' service' + (g.items.length === 1 ? '' : 's')"></span>
+          </div>
+          <ul>
+            <template x-for="e in g.items" :key="e.host">
+              <li>
+                <a class="host" :href="e.url" :title="e.rule" x-text="e.host" target="_blank" rel="noopener"></a>
+                <span class="meta">
+                  <span x-text="e.service"></span>
+                  <span class="pill" :class="'status-' + e.status" x-text="e.status"></span>
+                </span>
+              </li>
+            </template>
+          </ul>
+        </section>
+      </template>
+    </div>
+
+    <footer>
+      <span>auto-refresh 3s</span>
+      <a href="/dashboard/">traefik dashboard →</a>
+    </footer>
+  </div>
+
+  <script>
+    function app() {
+      return {
+        entries: [],
+        groups: [],
+        loading: true,
+        error: null,
+        timer: null,
+        start() {
+          this.load();
+          this.timer = setInterval(() => this.load(), 5000);
+        },
+        async load() {
+          try {
+            const res = await fetch('/api/http/routers', { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const map = new Map();
+            for (const r of data) {
+              const rule = r.rule || '';
+              const re = /Host\(`([^`]+)`\)/g;
+              let m;
+              while ((m = re.exec(rule)) !== null) {
+                const host = m[1];
+                if (!host.endsWith('.duckeighty.test')) continue;
+                if (host === 'duckeighty.test') continue;
+                // Hosts emitted by duckeighty-integrate follow `<project>-<service>.duckeighty.test`.
+                // The trailing hyphen-segment is the service; everything before it is the project
+                // (so `my-app-web` → project=`my-app`, service=`web`).
+                const sub = host.slice(0, -'.duckeighty.test'.length);
+                const parts = sub.split('-');
+                const service = parts.length > 1 ? parts[parts.length - 1] : '';
+                const project = parts.length > 1 ? parts.slice(0, -1).join('-') : sub;
+                if (!map.has(host)) {
+                  map.set(host, {
+                    host,
+                    url: 'https://' + host + '/',
+                    project,
+                    service,
+                    status: r.status || 'unknown',
+                    rule: r.rule,
+                  });
+                }
+              }
+            }
+            const entries = [...map.values()];
+            const byProject = new Map();
+            for (const e of entries) {
+              if (!byProject.has(e.project)) byProject.set(e.project, []);
+              byProject.get(e.project).push(e);
+            }
+            this.entries = entries;
+            this.groups = [...byProject.entries()]
+              .sort((a, b) => a[0].localeCompare(b[0]))
+              .map(([project, items]) => ({
+                project,
+                items: items.sort((a, b) => a.service.localeCompare(b.service)),
+              }));
+            this.error = null;
+          } catch (e) {
+            this.error = 'failed to load: ' + (e && e.message ? e.message : String(e));
+          } finally {
+            this.loading = false;
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>

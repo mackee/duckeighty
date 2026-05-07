@@ -26,6 +26,23 @@ services:
       - NET_ADMIN
     restart: unless-stopped
 
+  index:
+    image: busybox:latest
+    command: ["httpd", "-f", "-p", "80", "-h", "/www"]
+    volumes:
+      - ./index:/www:ro
+    networks:
+      - shared_ingress
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=shared_ingress"
+      - "traefik.http.routers.duckeighty-index.rule=Host(`duckeighty.test`)"
+      - "traefik.http.routers.duckeighty-index.entrypoints=websecure"
+      - "traefik.http.routers.duckeighty-index.tls=true"
+      - "traefik.http.routers.duckeighty-index.priority=1"
+      - "traefik.http.services.duckeighty-index.loadbalancer.server.port=80"
+    restart: unless-stopped
+
 networks:
   shared_ingress:
     external: true

@@ -19,5 +19,9 @@ providers:
     directory: /etc/traefik/dynamic
     watch: true
 
+api:
+  dashboard: true
+  insecure: false
+
 log:
   level: INFO

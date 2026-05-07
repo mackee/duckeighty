@@ -1,0 +1,9 @@
+http:
+  routers:
+    traefik-api:
+      rule: "Host(`duckeighty.test`) && (PathPrefix(`/api`) || PathPrefix(`/dashboard`))"
+      entryPoints:
+        - websecure
+      service: api@internal
+      priority: 100
+      tls: {}
