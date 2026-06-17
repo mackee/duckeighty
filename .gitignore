@@ -1,3 +1,4 @@
 infra/certs/*
 !infra/certs/.gitkeep
+infra/traefik/dynamic/cert-*.yaml
 .env

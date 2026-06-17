@@ -118,6 +118,47 @@ Do not run any of those commands from inside the application repo itself.
   whitelist the duckeighty hostname in its allowed-hosts config. See
   [references/conventions.md](references/conventions.md) §
   "Dev-server allowed-hosts gotcha".
+- If the service must receive **arbitrary subdomains under its own base**
+  (`*.<project>.duckeighty.test`: multi-tenant, per-PR previews, vanity
+  hosts), use a `HostRegexp` rule and have the user issue a dedicated cert.
+  See § "Wildcard subdomains under one project base" below.
+
+## Wildcard subdomains under one project base
+
+The default `Host(...)` rule plus the base `*.duckeighty.test` cert only
+covers a single label (`<project>-<service>.duckeighty.test`). When the app
+needs to receive *any* subdomain under its own base — e.g.
+`tenant-a.<project>.duckeighty.test`, `tenant-b.<project>.duckeighty.test` —
+two things change. DNS already resolves any depth, so it needs nothing.
+
+1. **In the override**, swap the exact `Host` matcher for `HostRegexp` so one
+   router catches every subdomain. The doubled backslashes are YAML escaping
+   (Traefik receives `\.`); Traefik v3 takes a raw Go regexp:
+
+   ```yaml
+   labels:
+     - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=HostRegexp(`^[a-z0-9-]+\\.${DUCKEIGHTY_PROJECT_NAME}\\.duckeighty\\.test$`)"
+   ```
+
+   Everything else (entrypoints, tls, service port, network) is unchanged.
+   Do **not** add cert config to the override — TLS still terminates at the
+   ingress.
+
+2. **Surface a host-side prerequisite to the user**: the base cert cannot
+   cover a second-level wildcard (X.509 `*` matches one label;
+   `*.*.duckeighty.test` is invalid). From their **duckeighty checkout** —
+   not the app repo — they run:
+
+   ```
+   ./duckeighty.sh cert '*.<project>.duckeighty.test'
+   ```
+
+   That issues the cert and drops a file-provider snippet Traefik loads by
+   SNI with no restart. One `cert` run per base; if each worktree exposes its
+   own base, each needs its own run.
+
+See [references/conventions.md](references/conventions.md) §
+"Wildcard subdomains under one project base" for the full label block.
 
 ## devcontainer-based projects
 

@@ -134,12 +134,12 @@ A practical implementation should pass a normalized value separately, for exampl
 ```text
 .
 ├── README.md
-├── duckeighty.sh                         # single CLI entry point (setup-ca / setup-resolver / up / check)
+├── duckeighty.sh                         # single CLI entry point (setup-ca / setup-resolver / up / cert / check)
 ├── infra/
 │   ├── compose.yaml                      # traefik + dnsmasq, compose project name `duckeighty`
 │   ├── traefik/
 │   │   ├── traefik.yaml                  # static config, HTTP→HTTPS redirect
-│   │   └── dynamic/tls.yaml              # wildcard cert via file provider
+│   │   └── dynamic/                      # tls.yaml (base wildcard cert) + cert-*.yaml (per-project, gitignored)
 │   ├── dns/dnsmasq.conf                  # address=/duckeighty.test/127.0.0.1
 │   └── certs/                            # mkcert output, gitignored
 ├── templates/
@@ -254,6 +254,51 @@ stay literal and Traefik would end up with no matching router.
 
 ---
 
+## Wildcard subdomains under one project
+
+The default setup routes one hostname per service
+(`<project>-<service>.duckeighty.test`). Some apps instead need to receive
+**arbitrary subdomains under their own base** — multi-tenant routing,
+per-PR previews, vanity hostnames — i.e. anything matching
+`*.<project>.duckeighty.test`.
+
+Each layer behaves differently here:
+
+* **DNS** already answers for any depth. `address=/duckeighty.test/127.0.0.1`
+  resolves `a.b.<project>.duckeighty.test` with no change.
+* **Routing** needs a regex matcher instead of an exact `Host`. Use
+  `HostRegexp` so one router catches every subdomain under the base:
+
+  ```yaml
+  labels:
+    - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=HostRegexp(`^[a-z0-9-]+\\.${DUCKEIGHTY_PROJECT_NAME}\\.duckeighty\\.test$`)"
+  ```
+
+  The doubled backslashes are YAML escaping — Traefik receives `\.`. Traefik
+  v3 takes a raw Go regular expression (the v2 `{name:pattern}` template
+  syntax is gone).
+* **TLS** is the only piece that can't be wildcarded centrally. An X.509 `*`
+  matches exactly one label, so `*.duckeighty.test` does **not** cover
+  `x.<project>.duckeighty.test`, and `*.*.duckeighty.test` is not a valid
+  certificate. Each base needs its own cert, issued from a duckeighty
+  checkout:
+
+  ```bash
+  ./duckeighty.sh cert '*.myproj.duckeighty.test'
+  ```
+
+  This writes `infra/certs/myproj.duckeighty.test.pem` plus a
+  `infra/traefik/dynamic/cert-myproj.duckeighty.test.yaml` snippet. Traefik's
+  file provider (`watch: true`) loads it with no restart and selects it by
+  SNI; the base cert stays the default. Both generated files are gitignored,
+  so each developer issues their own.
+
+When worktrees each expose their own wildcard base
+(`*.feature-foo.duckeighty.test`, `*.feature-bar.duckeighty.test`), run
+`cert` once per base.
+
+---
+
 ## Host setup
 
 Duckeighty needs two host-side pieces:
@@ -281,6 +326,11 @@ Expected output paths may look like this:
 infra/certs/duckeighty.test.pem
 infra/certs/duckeighty.test-key.pem
 ```
+
+This base cert intentionally stops at the single-label wildcard. Apps that
+need `*.<project>.duckeighty.test` issue a dedicated cert with
+`./duckeighty.sh cert` — see [§Wildcard subdomains under one
+project](#wildcard-subdomains-under-one-project).
 
 ### Local DNS on macOS
 
@@ -311,9 +361,10 @@ actions as subcommands:
 
 | Subcommand       | Responsibility                                                                                           |
 | :--------------- | :------------------------------------------------------------------------------------------------------- |
-| `setup-ca`       | Verify `mkcert`, run `mkcert -install`, generate a wildcard cert into `infra/certs/`. One-time.          |
+| `setup-ca`       | Verify `mkcert`, run `mkcert -install`, generate the base `duckeighty.test` + `*.duckeighty.test` cert into `infra/certs/`. One-time. |
 | `setup-resolver` | Write `/etc/resolver/duckeighty.test` pointing at `127.0.0.1:5354` (macOS, sudo). One-time.              |
 | `up`             | Ensure the external `shared_ingress` network exists, then `docker compose -f infra/compose.yaml up -d`.  |
+| `cert <host>…`   | Issue a locally trusted cert for the given name(s) and load it into Traefik via the file provider. Use for second-level wildcards: `cert '*.myproj.duckeighty.test'`. |
 | `check <host>`   | Verify DNS (`dig +short @127.0.0.1 -p 5354`) and HTTPS reachability for a duckeighty hostname.           |
 
 Host name normalization (lowercase, non-alphanumeric runs collapse to
