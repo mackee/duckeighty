@@ -70,6 +70,41 @@ labels are written as a YAML mapping. duckeighty embeds
 written as a list of `"key=value"` strings to get interpolation on the
 whole line.
 
+## Wildcard subdomains under one project base
+
+The base `*.duckeighty.test` cert and an exact `Host(...)` rule only handle a
+single label (`<project>-<service>.duckeighty.test`). To receive arbitrary
+subdomains under one base (`*.<project>.duckeighty.test`), change two things —
+DNS already resolves any depth and needs nothing.
+
+**Router rule** — use `HostRegexp` (Traefik v3 takes a raw Go regexp; the v2
+`{name:pattern}` template syntax is gone). The doubled backslashes are YAML
+escaping, so Traefik receives `\.`:
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.docker.network=shared_ingress"
+  - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.rule=HostRegexp(`^[a-z0-9-]+\\.${DUCKEIGHTY_PROJECT_NAME}\\.duckeighty\\.test$`)"
+  - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.entrypoints=websecure"
+  - "traefik.http.routers.${DUCKEIGHTY_PROJECT_NAME}-web.tls=true"
+  - "traefik.http.services.${DUCKEIGHTY_PROJECT_NAME}-web.loadbalancer.server.port=8080"
+```
+
+**Certificate** — X.509 `*` matches exactly one label, so the base cert can't
+cover a second-level wildcard and `*.*.duckeighty.test` is invalid. The user
+issues a dedicated cert from their duckeighty checkout (not the app repo):
+
+```
+./duckeighty.sh cert '*.<project>.duckeighty.test'
+```
+
+It writes `infra/certs/<base>.pem` and a
+`infra/traefik/dynamic/cert-<base>.yaml` snippet; Traefik's file provider
+(`watch: true`) loads it by SNI with no restart, and the base cert stays the
+default. Run `cert` once per base — one per worktree base when worktrees each
+expose their own wildcard.
+
 ## Container-to-container calls over `*.duckeighty.test`
 
 Only the host resolves `*.duckeighty.test` — the `/etc/resolver` entry
